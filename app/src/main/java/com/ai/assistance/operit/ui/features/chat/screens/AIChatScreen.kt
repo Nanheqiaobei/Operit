@@ -149,26 +149,6 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
     val sharedFileText by SharedFileHandler.sharedFileText.collectAsState()
     val sharedText by SharedFileHandler.sharedText.collectAsState()
 
-    // 添加麦克风权限请求启动器
-    val requestMicrophonePermissionLauncher =
-            rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.RequestPermission()
-            ) { isGranted ->
-                if (isGranted) {
-                    // This launcher is now used inside the ViewModel's permission check flow
-                    // It's kept here because it's tied to the composable lifecycle.
-                    // The actual logic is now triggered from within the ViewModel after the check.
-                } else {
-                    // 权限被拒绝
-                    android.widget.Toast.makeText(
-                                    context,
-                                    context.getString(R.string.microphone_permission_denied),
-                                    android.widget.Toast.LENGTH_SHORT
-                            )
-                            .show()
-                }
-            }
-
     // Get background image state
     val preferencesManager = remember { UserPreferencesManager.getInstance(context) }
     val displayPreferencesManager = remember { DisplayPreferencesManager.getInstance(context) }

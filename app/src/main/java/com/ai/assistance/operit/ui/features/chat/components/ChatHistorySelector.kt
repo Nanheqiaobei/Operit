@@ -450,7 +450,8 @@ fun ChatHistorySelector(
         autoSwitchChatOnCharacterSelect: Boolean,
         onAutoSwitchChatOnCharacterSelectChange: (Boolean) -> Unit,
         onQuickScrollInteractionChange: (Boolean) -> Unit = {},
-        activePrompt: ActivePrompt
+        activePrompt: ActivePrompt,
+        homeMode: Boolean = false
 ) {
     var chatToEdit by remember { mutableStateOf<ChatHistory?>(null) }
     var chatToDelete by remember { mutableStateOf<ChatHistory?>(null) }
@@ -475,6 +476,8 @@ fun ChatHistorySelector(
     val chatHistoryManager = remember { ChatHistoryManager.getInstance(context) }
     val characterCardManager = remember { CharacterCardManager.getInstance(context) }
     val characterGroupCardManager = remember { CharacterGroupCardManager.getInstance(context) }
+    val userPreferencesManager = remember { UserPreferencesManager.getInstance(context) }
+    val chatHistoryById = remember(chatHistories) { chatHistories.associateBy { it.id } }
     val lastMessages by
         remember(chatHistoryManager) { chatHistoryManager.observeLastMessageSnippets() }
             .collectAsState(initial = emptyList<ChatLastMessage>())
@@ -605,17 +608,26 @@ fun ChatHistorySelector(
         }
     }
 
-    val filteredHistories = remember(chatHistories, searchQuery, matchedChatIdsByContent) {
+    val filteredHistories = remember(chatHistories, searchQuery, matchedChatIdsByContent, homeMode) {
         val trimmedQuery = searchQuery.trim()
-        if (trimmedQuery.isNotBlank()) {
-            chatHistories.filter { history ->
-                val matchesTitleOrGroup = history.title.contains(trimmedQuery, ignoreCase = true) ||
-                        (history.group?.contains(trimmedQuery, ignoreCase = true) == true)
-                val matchesContent = matchedChatIdsByContent.contains(history.id)
-                matchesTitleOrGroup || matchesContent
+        val baseHistories =
+            if (trimmedQuery.isNotBlank()) {
+                chatHistories.filter { history ->
+                    val matchesTitleOrGroup = history.title.contains(trimmedQuery, ignoreCase = true) ||
+                            (history.group?.contains(trimmedQuery, ignoreCase = true) == true)
+                    val matchesContent = matchedChatIdsByContent.contains(history.id)
+                    matchesTitleOrGroup || matchesContent
+                }
+            } else {
+                chatHistories
             }
+        if (homeMode) {
+            baseHistories.sortedWith(
+                compareByDescending<ChatHistory> { it.pinned }
+                    .thenByDescending { it.updatedAt }
+            )
         } else {
-            chatHistories
+            baseHistories
         }
     }
     val groupIdsInFilteredHistories = remember(filteredHistories) {
@@ -655,7 +667,8 @@ fun ChatHistorySelector(
                     groupNameById,
                     groupPrefix,
                     historyDisplayMode,
-                    activeCharacterCardName
+                    activeCharacterCardName,
+                    homeMode
             ) {
                 fun characterKey(name: String) = "character::$name"
                 fun groupKey(characterName: String?, groupValue: String?): String {
@@ -664,7 +677,10 @@ fun ChatHistorySelector(
                     return "group::$characterPart::$groupPart"
                 }
 
-                when (historyDisplayMode) {
+                if (homeMode) {
+                    filteredHistories.map { HistoryListItem.Item(it) }
+                } else {
+                    when (historyDisplayMode) {
                     ChatHistoryDisplayMode.BY_CHARACTER_CARD -> {
                         data class BindingBucket(
                             val key: String,
@@ -777,6 +793,7 @@ fun ChatHistorySelector(
                                 listOf(header) + items
                             }
                     }
+                }
                 }
             }
 
@@ -1883,7 +1900,7 @@ fun ChatHistorySelector(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.chat_history),
+                    text = if (homeMode) stringResource(R.string.nav_ai_chat) else stringResource(R.string.chat_history),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1892,16 +1909,18 @@ fun ChatHistorySelector(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = { showSearchBox = !showSearchBox },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            if (showSearchBox) Icons.Default.SearchOff else Icons.Default.Search,
-                            contentDescription = stringResource(R.string.search),
-                            tint = if (showSearchBox) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
-                        )
+                    if (!homeMode) {
+                        IconButton(
+                            onClick = { showSearchBox = !showSearchBox },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                if (showSearchBox) Icons.Default.SearchOff else Icons.Default.Search,
+                                contentDescription = stringResource(R.string.search),
+                                tint = if (showSearchBox) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                     IconButton(
                         onClick = { showSettingsDialog = true },
@@ -1968,7 +1987,7 @@ fun ChatHistorySelector(
         }
 
         // 搜索框
-        if (showSearchBox) {
+        if (showSearchBox || homeMode) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
@@ -2013,7 +2032,7 @@ fun ChatHistorySelector(
         Spacer(modifier = Modifier.height(8.dp))
         var showSwipeHint by rememberLocal(key = "show_swipe_hint", defaultValue = true)
 
-        if (showSwipeHint) {
+        if (showSwipeHint && !homeMode) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2062,7 +2081,6 @@ fun ChatHistorySelector(
                 ) { item ->
                     when (item) {
                         is HistoryListItem.CharacterHeader -> {
-                        val userPreferencesManager = remember { UserPreferencesManager.getInstance(context) }
                         val groupId = item.characterGroupId?.trim()?.takeIf { it.isNotBlank() }
                         val groupAvatarUri by remember(groupId) {
                             groupId?.let { userPreferencesManager.getAiAvatarForCharacterGroupFlow(it) }
@@ -2307,8 +2325,7 @@ fun ChatHistorySelector(
                     }
                     is HistoryListItem.Item -> {
                         val historyItem = item.history
-                        val itemUserPreferencesManager =
-                            remember { UserPreferencesManager.getInstance(context) }
+                        val itemUserPreferencesManager = userPreferencesManager
                         val cardAvatarUri by remember(historyItem.characterCardName, availableCharacterCards) {
                             val cardId =
                                 historyItem.characterCardName
@@ -2444,19 +2461,21 @@ fun ChatHistorySelector(
                                                         )
                                                         Spacer(modifier = Modifier.width(10.dp))
                                                         val dragDescription = stringResource(R.string.drag_item, item.history.title)
-                                                        IconButton(
-                                                            modifier = Modifier
-                                                                .draggableHandle()
-                                                                .semantics {
-                                                                    contentDescription = dragDescription
-                                                                },
-                                                            onClick = {}
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.DragHandle,
-                                                                contentDescription = null,
-                                                                tint = contentColor
-                                                            )
+                                                        if (!homeMode) {
+                                                            IconButton(
+                                                                modifier = Modifier
+                                                                    .draggableHandle()
+                                                                    .semantics {
+                                                                        contentDescription = dragDescription
+                                                                    },
+                                                                onClick = {}
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.DragHandle,
+                                                                    contentDescription = null,
+                                                                    tint = contentColor
+                                                                )
+                                                            }
                                                         }
                                                         Spacer(modifier = Modifier.width(8.dp))
                                                         Column(
@@ -2485,8 +2504,8 @@ fun ChatHistorySelector(
                                                             }
 
                                                             // 如果是分支，在右侧显示分支图标和父对话标题
-                                                            if (item.history.parentChatId != null) {
-                                                                val parentChat = chatHistories.find { it.id == item.history.parentChatId }
+                                                            if (!homeMode && item.history.parentChatId != null) {
+                                                                val parentChat = chatHistoryById[item.history.parentChatId]
                                                                 if (parentChat != null) {
                                                                     Spacer(modifier = Modifier.height(2.dp))
                                                                     Row(

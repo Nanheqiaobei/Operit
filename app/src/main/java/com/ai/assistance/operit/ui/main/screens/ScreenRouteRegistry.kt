@@ -111,7 +111,7 @@ object ScreenRouteRegistry {
         listOf(
             hostEntryDefinition(
                 entryId = "main.ai_chat",
-                screen = Screen.AiChat,
+                screen = Screen.ChatHome,
                 surface = NavigationSurface.MAIN_SIDEBAR_AI,
                 launchNavItem = NavItem.AiChat,
                 icon = NavItem.AiChat.icon,

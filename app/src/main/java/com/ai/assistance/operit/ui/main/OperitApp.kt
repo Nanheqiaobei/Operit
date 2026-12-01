@@ -119,7 +119,7 @@ fun OperitApp(
     }
     val routeBackGuardRegistry = remember { RouteBackGuardRegistry() }
     val currentRouteEntry = routerState.currentEntry
-    val currentScreen = AppRouteCatalog.resolveScreen(navigationModel, currentRouteEntry) ?: Screen.AiChat
+    val currentScreen = AppRouteCatalog.resolveScreen(navigationModel, currentRouteEntry) ?: Screen.ChatHome
     val selectedItem = currentScreen.navItem
     // 当前导航栈中仍存活的路由 screenKey（路由级 ViewModelStore 清理依据：
     // AppContent 在转场完成时只保留这些键的 owner）
@@ -262,7 +262,7 @@ fun OperitApp(
         requestRouteTransition {
             isNavigatingBack = false
             navigationTransitionSource = NavigationTransitionSource.DEFAULT
-            routerState.resetTo(AppRouteCatalog.initialEntry(NavItem.AiChat))
+            routerState.resetTo(AppRouteCatalog.toEntry(Screen.AiChat))
         }
         onChatOpenHandled(chatOpenRequestId)
     }
@@ -311,10 +311,10 @@ fun OperitApp(
             isNavigatingBack = true
             navigationTransitionSource = NavigationTransitionSource.DEFAULT
             routerState.pop()
-        } else if (routerState.currentEntry.routeId != AppRouteCatalog.toEntry(Screen.AiChat).routeId) {
+        } else if (routerState.currentEntry.routeId != AppRouteCatalog.toEntry(Screen.ChatHome).routeId) {
             isNavigatingBack = true
             navigationTransitionSource = NavigationTransitionSource.DEFAULT
-            routerState.resetTo(AppRouteCatalog.toEntry(Screen.AiChat))
+            routerState.resetTo(AppRouteCatalog.toEntry(Screen.ChatHome))
         }
     }
 
@@ -371,7 +371,7 @@ fun OperitApp(
         navigateTo(Screen.TokenConfig)
     }
 
-    BackHandler(enabled = currentScreen !is Screen.AiChat, onBack = { requestGoBack() })
+    BackHandler(enabled = currentScreen !is Screen.ChatHome, onBack = { requestGoBack() })
 
     val canGoBack = routerState.canPop
 
