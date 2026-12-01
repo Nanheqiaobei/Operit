@@ -367,6 +367,15 @@ android {
     }
 
     signingConfigs {
+        // 固定调试签名：CI runner 每次都是新的，默认 debug keystore 会每次重新生成，
+        // 导致同一包名的 APK 无法覆盖安装。这里用仓库内固定的 keystore。
+        create("anariaDebug") {
+            storeFile = file("keystore/anaria-debug.p12")
+            storePassword = "android"
+            keyAlias = "operitdebug"
+            keyPassword = "android"
+        }
+
         val releaseKeystorePath = localProperties.getProperty("RELEASE_STORE_FILE")
         val releaseStorePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
         val releaseKeyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
@@ -433,7 +442,7 @@ android {
             }
         }
         debug {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("anariaDebug")
             resValue("string", "app_name", "Operit Anaria")
         }
         create("clone") {
