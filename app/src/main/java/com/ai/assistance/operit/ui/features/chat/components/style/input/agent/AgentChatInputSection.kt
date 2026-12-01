@@ -4,6 +4,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -124,12 +126,14 @@ import com.ai.assistance.operit.data.model.getModelByIndex
 import com.ai.assistance.operit.data.model.getModelList
 import com.ai.assistance.operit.data.model.getValidModelIndex
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
+import com.ai.assistance.operit.data.preferences.CharacterGroupCardManager
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.model.ActivePrompt
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.data.preferences.MemorySearchSettingsPreferences
+import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.repository.MemoryAutoSaveCandidateRepository
 import com.ai.assistance.operit.ui.common.icons.MaterialIconNameResolver
@@ -244,7 +248,9 @@ fun AgentChatInputSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val characterCardManager = remember(context) { CharacterCardManager.getInstance(context) }
+    val characterGroupCardManager = remember(context) { CharacterGroupCardManager.getInstance(context) }
     val activePromptManager = remember(context) { ActivePromptManager.getInstance(context) }
+    val displayPreferencesManager = remember(context) { DisplayPreferencesManager.getInstance(context) }
     val functionalConfigManager = remember(context) { FunctionalConfigManager(context) }
     val modelConfigManager = remember(context) { ModelConfigManager(context) }
     val userPreferencesManager = remember(context) { UserPreferencesManager.getInstance(context) }
@@ -402,6 +408,24 @@ fun AgentChatInputSection(
         } else {
             mappedModelName?.takeIf { it.isNotBlank() } ?: currentModelName
         }
+
+    var activeCharacterLabel by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val activePrompt = activePromptManager.getActivePrompt()
+        activeCharacterLabel =
+            when (activePrompt) {
+                is ActivePrompt.CharacterCard ->
+                    runCatching { characterCardManager.getCharacterCard(activePrompt.id).name }
+                        .getOrDefault("")
+                is ActivePrompt.CharacterGroup ->
+                    runCatching {
+                        characterGroupCardManager.getCharacterGroupCard(activePrompt.id)?.name.orEmpty()
+                    }.getOrDefault("")
+            }
+    }
+
+    val globalUserAvatarUri by displayPreferencesManager.globalUserAvatarUri.collectAsState(initial = null)
+    val globalUserName by displayPreferencesManager.globalUserName.collectAsState(initial = null)
 
     val currentWindowSize by actualViewModel.currentWindowSize.collectAsState()
     val maxWindowSizeInK by actualViewModel.maxWindowSizeInK.collectAsState()
@@ -1416,6 +1440,9 @@ fun AgentChatInputSection(
 
             AgentExtraSettingsPopup(
                 visible = showExtraSettingsPopup.value,
+                activeCharacterLabel = activeCharacterLabel,
+                globalUserAvatarUri = globalUserAvatarUri,
+                globalUserName = globalUserName,
                 popupContainerColor = popupContainerColor,
                 preferenceProfiles = preferenceProfiles,
                 currentProfileId = effectiveProfileId,
@@ -2219,6 +2246,9 @@ private fun AgentModelSelectorItem(
 private fun AgentExtraSettingsPopup(
     visible: Boolean,
     popupContainerColor: Color,
+    activeCharacterLabel: String,
+    globalUserAvatarUri: String?,
+    globalUserName: String?,
     preferenceProfiles: List<MemorySpace>,
     currentProfileId: String,
     onSelectMemory: (String) -> Unit,
@@ -2311,27 +2341,57 @@ private fun AgentExtraSettingsPopup(
                 modifier =
                     Modifier
                         .padding(bottom = 44.dp, end = 12.dp)
-                        .width(300.dp)
-                        .heightIn(max = 420.dp)
+                        .width(340.dp)
+                        .heightIn(max = 520.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = {},
                         ),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors =
                     CardDefaults.cardColors(
                         containerColor = popupContainerColor,
                     ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             ) {
                 Column(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp)
                             .verticalScroll(rememberScrollState()),
                 ) {
+                    AgentMenuProfileHeader(
+                        avatarUri = globalUserAvatarUri,
+                        userName = globalUserName.orEmpty(),
+                        characterName = activeCharacterLabel,
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f),
+                        thickness = 0.5.dp,
+                    )
+                    AgentMenuCategoryLabel(text = stringResource(R.string.agent_menu_category_control))
+                    AgentMenuControlChips(
+                        selectedLabel =
+                            if (enableTools) {
+                                when (permissionLevel) {
+                                    PermissionLevel.ALLOW -> stringResource(R.string.permission_level_allow)
+                                    PermissionLevel.ASK -> stringResource(R.string.permission_level_ask)
+                                    PermissionLevel.FORBID -> stringResource(R.string.agent_menu_permission_disabled)
+                                }
+                            } else {
+                                stringResource(R.string.agent_menu_permission_disabled)
+                            },
+                        pluginEnabledCount = pluginInputMenuToggles.count { it.isChecked },
+                        pluginTotalCount = pluginInputMenuToggles.size,
+                        behaviorLabel =
+                            if (disableStreamOutput) {
+                                stringResource(R.string.agent_menu_behavior_non_streaming)
+                            } else {
+                                stringResource(R.string.agent_menu_behavior_streaming)
+                            },
+                    )
+
                     AgentMemorySelectorItem(
                         preferenceProfiles = preferenceProfiles,
                         currentProfileId = currentProfileId,
@@ -2461,6 +2521,135 @@ private fun AgentExtraSettingsPopup(
                     onDismiss = { infoPopupContent = null },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AgentMenuProfileHeader(
+    avatarUri: String?,
+    userName: String,
+    characterName: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!avatarUri.isNullOrBlank()) {
+                Image(
+                    painter = coil.compose.rememberAsyncImagePainter(android.net.Uri.parse(avatarUri)),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                val initial = userName.trim().take(1).ifEmpty { "?" }
+                Text(
+                    text = initial,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.current_role_or_group),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = characterName.ifBlank { stringResource(R.string.not_selected) },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AgentMenuCategoryLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun AgentMenuControlChips(
+    selectedLabel: String,
+    pluginEnabledCount: Int,
+    pluginTotalCount: Int,
+    behaviorLabel: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AgentMenuChip(
+            text = stringResource(R.string.agent_menu_tools),
+            value = selectedLabel,
+            modifier = Modifier.weight(1f),
+        )
+        AgentMenuChip(
+            text = stringResource(R.string.agent_menu_plugins),
+            value = "$pluginEnabledCount/$pluginTotalCount",
+            modifier = Modifier.weight(1f),
+        )
+        AgentMenuChip(
+            text = stringResource(R.string.agent_menu_behavior),
+            value = behaviorLabel,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+}
+
+@Composable
+private fun AgentMenuChip(
+    text: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.height(62.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

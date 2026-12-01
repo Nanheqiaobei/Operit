@@ -8568,4 +8568,6 @@
     <string name="sidebar_profile_avatar">用户头像</string>
     <string name="sidebar_profile_edit_name">编辑用户名</string>
     <string name="sidebar_user_profile_signature">个性签名</string>
+    <string name="agent_menu_category_control">控制</string>
+    <string name="current_role_or_group">当前角色 / 群组</string>
 </resources>

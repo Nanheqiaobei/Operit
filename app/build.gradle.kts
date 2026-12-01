@@ -406,8 +406,8 @@ android {
         applicationId = "app.operit.anaria"
         minSdk = 26
         targetSdk = 34
-        versionCode = 56
-        versionName = "1.14.0+1"
+        versionCode = 57
+        versionName = "1.15.0+1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

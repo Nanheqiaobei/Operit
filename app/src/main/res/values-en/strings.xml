@@ -8580,4 +8580,6 @@
     <string name="sidebar_profile_avatar">Profile avatar</string>
     <string name="sidebar_profile_edit_name">Edit user name</string>
     <string name="sidebar_user_profile_signature">Signature</string>
+    <string name="agent_menu_category_control">Control</string>
+    <string name="current_role_or_group">Current character / group</string>
 </resources>
