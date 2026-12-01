@@ -5,6 +5,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -117,6 +119,7 @@ fun ChatScreenHeader(
     val activeStreamingChatIds by actualViewModel.activeStreamingChatIds.collectAsState()
     val isFloatingMode by actualViewModel.isFloatingMode.collectAsState()
     val currentWindowSize by actualViewModel.currentWindowSize.collectAsState()
+    val chatMessages by actualViewModel.chatHistory.collectAsState()
     val maxWindowSizeInK by actualViewModel.maxWindowSizeInK.collectAsState()
     val inputTokenCount by actualViewModel.inputTokenCount.collectAsState()
     val outputTokenCount by actualViewModel.outputTokenCount.collectAsState()
@@ -195,24 +198,18 @@ fun ChatScreenHeader(
                 }
 
                 Box(
-                    modifier = Modifier
-                        .clickable { setShowDetailedStats(!showDetailedStats) }
-                        .size(32.dp)
-                        .padding(3.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .clickable { setShowDetailedStats(!showDetailedStats) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(
-                        progress = animatedProgress,
-                        modifier = Modifier.fillMaxSize(),
-                        color = progressColor,
-                        strokeWidth = 3.dp,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    )
                     Text(
-                        text = "${contextUsagePercentage.toInt()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = "${contextUsagePercentage.toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = progressColor
                     )
                 }
@@ -222,44 +219,17 @@ fun ChatScreenHeader(
                         expanded = showDetailedStats,
                         onDismissRequest = { setShowDetailedStats(false) },
                         modifier =
-                                Modifier.width(IntrinsicSize.Min)
+                                Modifier.width(340.dp)
                                         .background(MaterialTheme.colorScheme.surface)
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.context_window, currentWindowSize)) },
-                        onClick = {},
-                        enabled = false
+                    ContextUsagePanel(
+                        breakdown =
+                            estimateContextBreakdown(
+                                messages = chatMessages,
+                                usedTokens = currentWindowSize,
+                                limitTokens = maxWindowSize,
+                            )
                     )
-                    
-                    DropdownMenuItem(
-                            text = { Text(stringResource(R.string.input_tokens, inputTokenCount)) },
-                            onClick = {},
-                            enabled = false
-                    )
-                    DropdownMenuItem(
-                            text = {
-                                Text(stringResource(R.string.output_tokens, outputTokenCount))
-                            },
-                            onClick = {},
-                            enabled = false
-                    )
-                    DropdownMenuItem(
-                            text = {
-                                Text(
-                                        stringResource(R.string.total_tokens, totalTokenCount),
-                                        style =
-                                                MaterialTheme.typography.bodyMedium.copy(
-                                                        fontWeight =
-                                                                androidx.compose.ui.text.font
-                                                                        .FontWeight.Bold
-                                                ),
-                                        color = MaterialTheme.colorScheme.primary
-                                )
-                            },
-                            onClick = {},
-                            enabled = false
-                    )
-                    
                 }
             }
         }
