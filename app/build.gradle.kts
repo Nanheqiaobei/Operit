@@ -394,7 +394,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.ai.assistance.operit"
+        applicationId = "app.operit.anaria"
         minSdk = 26
         targetSdk = 34
         versionCode = 53
@@ -433,9 +433,8 @@ android {
             }
         }
         debug {
-            applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("debug")
-            resValue("string", "app_name", "Operit Debug")
+            resValue("string", "app_name", "Operit Anaria")
         }
         create("clone") {
             initWith(getByName("debug"))
