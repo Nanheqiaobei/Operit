@@ -12,6 +12,7 @@ import com.ai.assistance.operit.data.backup.OperitBackupDirs
 import com.ai.assistance.operit.data.db.AppDatabase
 import com.ai.assistance.operit.data.model.ChatEntity
 import com.ai.assistance.operit.data.model.ChatHistory
+import com.ai.assistance.operit.data.model.ChatLastMessage
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.ChatMessageLocatorPreview
 import com.ai.assistance.operit.data.model.CharacterCardChatStats
@@ -536,6 +537,12 @@ class ChatHistoryManager private constructor(private val context: Context) {
         chatDao.getCharacterCardChatStats()
     val characterGroupStatsFlow: Flow<List<CharacterGroupChatStats>> =
         chatDao.getCharacterGroupChatStats()
+
+    /**
+     * 会话列表用的最后一条消息摘要
+     */
+    fun observeLastMessageSnippets(): Flow<List<ChatLastMessage>> =
+        database.messageDao().observeLastMessagePerChat()
 
     /**
      * 根据角色卡过滤聊天历史

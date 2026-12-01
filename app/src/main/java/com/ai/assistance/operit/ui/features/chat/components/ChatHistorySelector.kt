@@ -65,6 +65,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -104,6 +106,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.model.ChatHistory
+import com.ai.assistance.operit.data.model.ChatLastMessage
 import com.ai.assistance.operit.data.model.CharacterCard
 import com.ai.assistance.operit.data.model.CharacterGroupCard
 import com.ai.assistance.operit.data.model.ActivePrompt
@@ -474,6 +477,10 @@ fun ChatHistorySelector(
     val characterCardManager = remember { CharacterCardManager.getInstance(context) }
     val characterGroupCardManager = remember { CharacterGroupCardManager.getInstance(context) }
     val coroutineScope = rememberCoroutineScope()
+    val lastMessages by
+        remember(chatHistoryManager) { chatHistoryManager.observeLastMessageSnippets() }
+            .collectAsState(initial = emptyList<ChatLastMessage>())
+    val lastMessageByChatId = remember(lastMessages) { lastMessages.associateBy { it.chatId } }
     val deleteAnimationDurationMs = 220L
     var deletingChatIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var availableCharacterCards by remember { mutableStateOf<List<CharacterCard>>(emptyList()) }
@@ -1878,7 +1885,8 @@ fun ChatHistorySelector(
             ) {
                 Text(
                     text = stringResource(R.string.chat_history),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.weight(1f))
@@ -1942,7 +1950,8 @@ fun ChatHistorySelector(
                     )
                     onNewChat(characterCardName, characterGroupId)
                 },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(38.dp),
+                shape = RoundedCornerShape(19.dp)
             ) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.new_chat))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1966,16 +1975,20 @@ fun ChatHistorySelector(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                label = { Text(stringResource(R.string.search)) },
                 placeholder = { Text(stringResource(R.string.search_chat_history_hint)) },
                 leadingIcon = {
                     if (isSearching) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Icon(Icons.Default.Search, contentDescription = null)
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 },
                 trailingIcon = {
@@ -1988,7 +2001,15 @@ fun ChatHistorySelector(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                singleLine = true
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    disabledBorderColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                )
             )
         }
 
@@ -2288,6 +2309,25 @@ fun ChatHistorySelector(
                         }
                     }
                     is HistoryListItem.Item -> {
+                        val historyItem = item.history
+                        val itemUserPreferencesManager =
+                            remember { UserPreferencesManager.getInstance(context) }
+                        val cardAvatarUri by remember(historyItem.characterCardName, availableCharacterCards) {
+                            val cardId =
+                                historyItem.characterCardName
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { name ->
+                                        availableCharacterCards.firstOrNull { it.name == name }?.id
+                                    }
+                            cardId?.let {
+                                itemUserPreferencesManager.getAiAvatarForCharacterCardFlow(it)
+                            } ?: flowOf(null)
+                        }.collectAsState(initial = null)
+                        val lastMessage = lastMessageByChatId[historyItem.id]
+                        val timeLabel =
+                            remember(historyItem.updatedAt) {
+                                formatConversationTime(historyItem.updatedAt)
+                            }
                         val deleteAction = SwipeAction(
                             onSwipe = { promptDeleteChat(item.history) },
                             icon = {
@@ -2343,7 +2383,7 @@ fun ChatHistorySelector(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 2.dp),
+                                        .padding(vertical = 0.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (historyDisplayMode == ChatHistoryDisplayMode.BY_CHARACTER_CARD) {
@@ -2377,8 +2417,9 @@ fun ChatHistorySelector(
                                                 modifier = Modifier
                                                     .fillMaxWidth(),
                                                 color = containerColor,
-                                                shape = MaterialTheme.shapes.medium,
-                                                shadowElevation = if (isDragging) 8.dp else 0.dp
+                                                shape = RectangleShape,
+                                                shadowElevation = if (isDragging) 8.dp else 0.dp,
+                                                tonalElevation = 0.dp
                                             ) {
                                                 Box(
                                                     modifier = Modifier
@@ -2389,7 +2430,7 @@ fun ChatHistorySelector(
                                                     Row(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .padding(horizontal = 10.dp)
+                                                            .padding(horizontal = 8.dp, vertical = 7.dp)
                                                             .semantics(mergeDescendants = false) {
                                                                 contentDescription = "$titlePreview, $groupName"
                                                             }
@@ -2401,22 +2442,11 @@ fun ChatHistorySelector(
                                                             },
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        val dragDescription = stringResource(R.string.drag_item, item.history.title)
-                                                        IconButton(
-                                                            modifier = Modifier
-                                                                .draggableHandle()
-                                                                .semantics {
-                                                                    contentDescription = dragDescription
-                                                                },
-                                                            onClick = {}
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.DragHandle,
-                                                                contentDescription = null,
-                                                                tint = contentColor
-                                                            )
-                                                        }
-                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        ConversationAvatar(
+                                                            avatarUri = cardAvatarUri,
+                                                            title = item.history.title,
+                                                        )
+                                                        Spacer(modifier = Modifier.width(12.dp))
                                                         Column(
                                                             modifier = Modifier
                                                                 .weight(1f)
@@ -2424,7 +2454,8 @@ fun ChatHistorySelector(
                                                         ) {
                                                             Text(
                                                                 text = item.history.title,
-                                                                style = MaterialTheme.typography.bodyMedium,
+                                                                style = MaterialTheme.typography.titleSmall,
+                                                                fontWeight = FontWeight.SemiBold,
                                                                 color = contentColor,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
@@ -2456,32 +2487,74 @@ fun ChatHistorySelector(
                                                                     }
                                                                 }
                                                             }
+                                                            if (item.history.parentChatId == null) {
+                                                                val previewText = lastMessagePreview(lastMessage)
+                                                                if (previewText.isNotEmpty()) {
+                                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                                    Text(
+                                                                        text = previewText,
+                                                                        style = MaterialTheme.typography.bodySmall,
+                                                                        color = contentColor.copy(alpha = 0.62f),
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                }
+                                                            }
                                                         }
-                                                        if (activeStreamingChatIds.contains(item.history.id)) {
-                                                            Spacer(modifier = Modifier.width(4.dp))
-                                                            CircularProgressIndicator(
-                                                                modifier = Modifier.size(12.dp),
-                                                                strokeWidth = 1.5.dp,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                                            )
-                                                        }
-                                                        if (item.history.pinned) {
-                                                            Spacer(modifier = Modifier.width(8.dp))
-                                                            Icon(
-                                                                imageVector = Icons.Default.PushPin,
-                                                                contentDescription = null,
-                                                                tint = contentColor.copy(alpha = 0.6f),
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        }
-                                                        if (item.history.locked) {
-                                                            Spacer(modifier = Modifier.width(8.dp))
-                                                            Icon(
-                                                                imageVector = Icons.Default.Lock,
-                                                                contentDescription = null,
-                                                                tint = contentColor.copy(alpha = 0.6f),
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
+                                                        Spacer(modifier = Modifier.width(10.dp))
+                                                    Column(
+                                                        horizontalAlignment = Alignment.End,
+                                                        modifier = Modifier.semantics { contentDescription = "" }
+                                                    ) {
+                                                        Text(
+                                                            text = timeLabel,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = contentColor.copy(alpha = 0.55f),
+                                                            maxLines = 1
+                                                        )
+                                                        Spacer(modifier = Modifier.height(5.dp))
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            if (activeStreamingChatIds.contains(item.history.id)) {
+                                                                CircularProgressIndicator(
+                                                                    modifier = Modifier.size(12.dp),
+                                                                    strokeWidth = 1.5.dp,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                                                )
+                                                                Spacer(modifier = Modifier.width(6.dp))
+                                                            }
+                                                            if (item.history.pinned) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.PushPin,
+                                                                    contentDescription = null,
+                                                                    tint = contentColor.copy(alpha = 0.55f),
+                                                                    modifier = Modifier.size(14.dp)
+                                                                )
+                                                                Spacer(modifier = Modifier.width(6.dp))
+                                                            }
+                                                            if (item.history.locked) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.Lock,
+                                                                    contentDescription = null,
+                                                                    tint = contentColor.copy(alpha = 0.55f),
+                                                                    modifier = Modifier.size(14.dp)
+                                                                )
+                                                                Spacer(modifier = Modifier.width(6.dp))
+                                                            }
+                                                            val dragDescription = stringResource(R.string.drag_item, item.history.title)
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(22.dp)
+                                                                    .draggableHandle()
+                                                                    .semantics { contentDescription = dragDescription },
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.DragHandle,
+                                                                    contentDescription = null,
+                                                                    tint = contentColor.copy(alpha = 0.35f),
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -2505,5 +2578,60 @@ fun ChatHistorySelector(
                     .padding(end = 2.dp, top = 12.dp, bottom = 12.dp)
             )
         }
+    }
+}
+/** 会话列表头像：有角色卡头像时用头像，否则用标题首字占位 */
+@Composable
+private fun ConversationAvatar(avatarUri: String?, title: String) {
+    Box(
+        modifier =
+            Modifier.size(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!avatarUri.isNullOrBlank()) {
+            Image(
+                painter = rememberAsyncImagePainter(model = Uri.parse(avatarUri)),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Text(
+                text = title.trim().take(1).ifEmpty { "?" },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private val PreviewTagRegex = Regex("<[^>]{1,120}>")
+private val PreviewWhitespaceRegex = Regex("\\s+")
+
+/** 会话列表的第二行预览：去掉工具标记和换行，过长截断 */
+private fun lastMessagePreview(lastMessage: ChatLastMessage?): String {
+    val raw = lastMessage?.content ?: return ""
+    val cleaned =
+        raw.replace(PreviewTagRegex, " ")
+            .replace(PreviewWhitespaceRegex, " ")
+            .trim()
+    if (cleaned.isEmpty()) return ""
+    return if (cleaned.length > 60) cleaned.take(60) + "…" else cleaned
+}
+
+/** 会话列表右上角时间：今天显示时分，昨天显示“昨天”，今年显示月日 */
+private fun formatConversationTime(updatedAt: java.time.LocalDateTime): String {
+    val today = java.time.LocalDate.now()
+    val date = updatedAt.toLocalDate()
+    return when {
+        date == today ->
+            updatedAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        date == today.minusDays(1) -> "昨天"
+        date.year == today.year ->
+            updatedAt.format(java.time.format.DateTimeFormatter.ofPattern("MM/dd"))
+        else ->
+            updatedAt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd"))
     }
 }

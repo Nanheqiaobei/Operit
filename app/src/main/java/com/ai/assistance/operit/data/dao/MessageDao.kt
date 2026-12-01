@@ -5,12 +5,24 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.ai.assistance.operit.data.model.ChatLastMessage
 import com.ai.assistance.operit.data.model.ChatMessageLocatorPreview
 import com.ai.assistance.operit.data.model.MessageEntity
+import kotlinx.coroutines.flow.Flow
 
 /** 消息DAO接口，定义对消息表的数据访问方法 */
 @Dao
 interface MessageDao {
+    /** 每个会话的最后一条消息，供会话列表显示预览 */
+    @Query(
+        """
+        SELECT chatId AS chatId, sender AS sender, content AS content, timestamp AS timestamp
+        FROM messages
+        WHERE messageId IN (SELECT MAX(messageId) FROM messages GROUP BY chatId)
+        """
+    )
+    fun observeLastMessagePerChat(): Flow<List<ChatLastMessage>>
+
     /** 获取消息总数 */
     @Query("SELECT COUNT(*) FROM messages")
     suspend fun getTotalMessageCount(): Int
