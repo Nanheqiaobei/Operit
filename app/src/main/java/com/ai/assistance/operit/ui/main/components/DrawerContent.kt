@@ -41,6 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.rememberAsyncImagePainter
+import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -581,6 +585,40 @@ private fun SidebarInfoCard(
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
         ) {
+                val infoContext = LocalContext.current
+                val infoUserPreferencesManager = remember { UserPreferencesManager.getInstance(infoContext) }
+                val sidebarAvatarUri by
+                        remember(infoUserPreferencesManager) {
+                                infoUserPreferencesManager.getAiAvatarForCharacterCardFlow(
+                                        CharacterCardManager.DEFAULT_CHARACTER_CARD_ID
+                                )
+                        }.collectAsState(initial = null)
+                Box(
+                        modifier =
+                                Modifier.size(46.dp)
+                                        .clip(CircleShape)
+                                        .background(appearance.selectedContainerColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                ) {
+                        if (!sidebarAvatarUri.isNullOrBlank()) {
+                                Image(
+                                        painter =
+                                                rememberAsyncImagePainter(
+                                                        model = android.net.Uri.parse(sidebarAvatarUri)
+                                                ),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                )
+                        } else {
+                                Text(
+                                        text = brandName.trim().take(1).ifEmpty { "?" },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = appearance.titleColor
+                                )
+                        }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(
                         modifier = Modifier.padding(vertical = 4.dp)
                 ) {
