@@ -475,6 +475,10 @@ fun ChatHistorySelector(
     val chatHistoryManager = remember { ChatHistoryManager.getInstance(context) }
     val characterCardManager = remember { CharacterCardManager.getInstance(context) }
     val characterGroupCardManager = remember { CharacterGroupCardManager.getInstance(context) }
+    val lastMessages by
+        remember(chatHistoryManager) { chatHistoryManager.observeLastMessageSnippets() }
+            .collectAsState(initial = emptyList<ChatLastMessage>())
+    val lastMessageByChatId = remember(lastMessages) { lastMessages.associateBy { it.chatId } }
     val coroutineScope = rememberCoroutineScope()
     val deleteAnimationDurationMs = 220L
     var deletingChatIds by remember { mutableStateOf<Set<String>>(emptySet()) }
