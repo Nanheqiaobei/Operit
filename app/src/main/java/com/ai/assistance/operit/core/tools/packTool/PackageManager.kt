@@ -1818,32 +1818,9 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
      * default package.
      */
     private fun initializeDefaultPackages() {
-        val enabledPackageNames = getEnabledPackageNamesInternal().toMutableSet()
-        val disabledPackages = getDisabledPackagesInternal().toSet()
-        var packagesChanged = false
-
-        synchronized(initLock) {
-            availablePackages.values.forEach { toolPackage ->
-                if (
-                    toolPackage.isBuiltIn &&
-                    toolPackage.enabledByDefault &&
-                    !toolPkgSubpackageByPackageName.containsKey(toolPackage.name) &&
-                    !disabledPackages.contains(toolPackage.name)
-                ) {
-                    if (enabledPackageNames.add(toolPackage.name)) {
-                        packagesChanged = true
-                        AppLogger.d(TAG, "Auto-enabling default package: ${toolPackage.name}")
-                    }
-                }
-            }
-        }
-
-        if (packagesChanged) {
-            val prefs = context.getSharedPreferences(PACKAGE_PREFS, Context.MODE_PRIVATE)
-            val updatedJson = Json.encodeToString(enabledPackageNames.toList())
-            prefs.edit().putString(ENABLED_PACKAGES_KEY, updatedJson).apply()
-            AppLogger.d(TAG, "Updated enabled package names with default packages.")
-        }
+        // 内置插件默认全部关闭：首次启动不再自动启用任何内置包，
+        // 由使用者按需在插件管理里开启，避免默认加载一堆用不上的能力。
+        AppLogger.d(TAG, "Skip auto-enabling built-in packages by default")
     }
 
     /**
