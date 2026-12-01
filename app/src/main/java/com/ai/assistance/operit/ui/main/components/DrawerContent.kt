@@ -1,6 +1,9 @@
 package com.ai.assistance.operit.ui.main.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,29 +25,40 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.rememberAsyncImagePainter
-import com.ai.assistance.operit.data.preferences.CharacterCardManager
+import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
+import com.ai.assistance.operit.data.preferences.MemorySpaceProfileDocumentRepository
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +83,7 @@ import com.ai.assistance.operit.ui.main.screens.ScreenRouteRegistry
 import com.ai.assistance.operit.ui.main.navigation.NavigationEntrySpec
 import com.ai.assistance.operit.ui.main.screens.Screen
 import com.ai.assistance.operit.ui.theme.liquidGlass
+import com.ai.assistance.operit.util.FileUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -143,6 +158,16 @@ fun DrawerContent(
 ) {
         val context = LocalContext.current
         val userPreferencesManager = remember(context) { UserPreferencesManager.getInstance(context) }
+        val displayPreferencesManager =
+                remember(context) { DisplayPreferencesManager.getInstance(context) }
+        val globalUserAvatarUri by
+                displayPreferencesManager.globalUserAvatarUri.collectAsState(initial = null)
+        val globalUserName by
+                displayPreferencesManager.globalUserName.collectAsState(initial = null)
+        val profileDocumentRepository =
+                remember(context) { MemorySpaceProfileDocumentRepository.getInstance(context) }
+        val activeMemorySpaceId by
+                userPreferencesManager.activeMemorySpaceIdFlow.collectAsState(initial = "default")
         val softwareIdentity by
                 userPreferencesManager.softwareIdentity.collectAsState(
                         initial = UserPreferencesManager.SOFTWARE_IDENTITY_OPERIT
@@ -224,6 +249,9 @@ fun DrawerContent(
         val handleNavItemClick: (NavItem) -> Unit = { item ->
                 handleScreenSelection(ScreenRouteRegistry.defaultScreenForNavItem(item))
         }
+        val handleOpenUserProfile: () -> Unit = {
+                handleScreenSelection(Screen.UserPreferencesSettings)
+        }
         val handleNavigationEntryClick: (NavigationEntrySpec) -> Unit = { entry ->
                 val shouldCloseBeforeNavigate =
                         drawerState.currentValue == DrawerValue.Open ||
@@ -267,8 +295,15 @@ fun DrawerContent(
                                 activePackageCount = activePackageCount,
                                 workflowCount = workflowCount,
                                 permissionStatus = permissionStatus,
+                                activeMemorySpaceId = activeMemorySpaceId,
+                                globalUserAvatarUri = globalUserAvatarUri,
+                                globalUserName = globalUserName,
+                                displayPreferencesManager = displayPreferencesManager,
+                                profileDocumentRepository = profileDocumentRepository,
+                                scope = scope,
                                 onNavItemClick = handleNavItemClick,
-                                onNavigationEntryClick = handleNavigationEntryClick
+                                onNavigationEntryClick = handleNavigationEntryClick,
+                                onOpenUserProfile = handleOpenUserProfile
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -474,56 +509,107 @@ private fun NewSidebarTopContent(
         activePackageCount: Int,
         workflowCount: Int,
         permissionStatus: SidebarPermissionStatus,
+        activeMemorySpaceId: String,
+        globalUserAvatarUri: String?,
+        globalUserName: String?,
+        displayPreferencesManager: DisplayPreferencesManager,
+        profileDocumentRepository: MemorySpaceProfileDocumentRepository,
+        scope: CoroutineScope,
         onNavItemClick: (NavItem) -> Unit,
-        onNavigationEntryClick: (NavigationEntrySpec) -> Unit
+        onNavigationEntryClick: (NavigationEntrySpec) -> Unit,
+        onOpenUserProfile: () -> Unit
 ) {
-        Spacer(modifier = Modifier.height(24.dp))
+        val context = LocalContext.current
+        var profileMarkdown by remember { mutableStateOf("") }
+        var showNameDialog by remember { mutableStateOf(false) }
+        var nameDraft by remember { mutableStateOf("") }
 
-        SidebarInfoCard(
+        LaunchedEffect(activeMemorySpaceId) {
+                profileMarkdown =
+                        runCatching { profileDocumentRepository.load(activeMemorySpaceId) }
+                                .getOrDefault("")
+        }
+
+        val emptySignature = stringResource(id = R.string.user_md_preview_empty)
+        val signature =
+                remember(profileMarkdown, emptySignature) {
+                        profileMarkdown
+                                .lineSequence()
+                                .map { it.trim() }
+                                .firstOrNull {
+                                        it.isNotBlank() &&
+                                                !it.startsWith("#") &&
+                                                !it.startsWith(">") &&
+                                                !it.startsWith("-") &&
+                                                !it.startsWith("*")
+                                }
+                                ?: emptySignature
+                }
+        val displayName = globalUserName?.trim().takeUnless { it.isNullOrBlank() } ?: brandName
+
+        val avatarLauncher =
+                rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                        if (uri != null) {
+                                scope.launch {
+                                        val internalUri =
+                                                FileUtils.copyFileToInternalStorage(
+                                                        context,
+                                                        uri,
+                                                        "global_user_avatar"
+                                                )
+                                        if (internalUri != null) {
+                                                displayPreferencesManager.saveDisplaySettings(
+                                                        globalUserAvatarUri = internalUri.toString()
+                                                )
+                                        }
+                                }
+                        }
+                }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SidebarProfileCard(
                 brandName = brandName,
-                isNetworkAvailable = isNetworkAvailable,
-                networkType = networkType,
+                displayName = displayName,
+                avatarUri = globalUserAvatarUri,
+                signature = signature,
                 appearance = appearance,
                 isDrawerVisible = isDrawerVisible,
-                isDarkTheme = isDarkTheme
+                isDarkTheme = isDarkTheme,
+                onAvatarClick = { avatarLauncher.launch("image/*") },
+                onNameClick = {
+                        nameDraft = displayName
+                        showNameDialog = true
+                },
+                onSignatureClick = onOpenUserProfile
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-                modifier =
-                        Modifier.fillMaxWidth()
-                                .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-                SidebarQuickActionCard(
-                        modifier = Modifier.weight(1f),
-                        icon = NavItem.Packages.icon,
-                        label = stringResource(id = NavItem.Packages.titleResId),
-                        badgeText = activePackageCount.toString(),
-                        selected = selectedItem == NavItem.Packages,
-                        appearance = appearance,
-                        onClick = { onNavItemClick(NavItem.Packages) }
-                )
-                SidebarQuickActionCard(
-                        modifier = Modifier.weight(1f),
-                        icon = NavItem.ShizukuCommands.icon,
-                        label = stringResource(id = R.string.sidebar_permission_short),
-                        badgeText = stringResource(id = permissionStatus.badgeTextResId),
-                        selected = selectedItem == NavItem.ShizukuCommands,
-                        appearance = appearance,
-                        onClick = { onNavItemClick(NavItem.ShizukuCommands) }
-                )
-                SidebarQuickActionCard(
-                        modifier = Modifier.weight(1f),
-                        icon = NavItem.Workflow.icon,
-                        label = stringResource(id = NavItem.Workflow.titleResId),
-                        badgeText = workflowCount.toString(),
-                        selected = selectedItem == NavItem.Workflow,
-                        appearance = appearance,
-                        onClick = { onNavItemClick(NavItem.Workflow) }
-                )
-        }
+        SidebarQuickActionRow(
+                icon = NavItem.Packages.icon,
+                label = stringResource(id = NavItem.Packages.titleResId),
+                badgeText = activePackageCount.toString(),
+                selected = selectedItem == NavItem.Packages,
+                appearance = appearance,
+                onClick = { onNavItemClick(NavItem.Packages) }
+        )
+        SidebarQuickActionRow(
+                icon = NavItem.ShizukuCommands.icon,
+                label = stringResource(id = R.string.sidebar_permission_short),
+                badgeText = stringResource(id = permissionStatus.badgeTextResId),
+                selected = selectedItem == NavItem.ShizukuCommands,
+                appearance = appearance,
+                onClick = { onNavItemClick(NavItem.ShizukuCommands) }
+        )
+        SidebarQuickActionRow(
+                icon = NavItem.Workflow.icon,
+                label = stringResource(id = NavItem.Workflow.titleResId),
+                badgeText = workflowCount.toString(),
+                selected = selectedItem == NavItem.Workflow,
+                appearance = appearance,
+                onClick = { onNavItemClick(NavItem.Workflow) }
+        )
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -566,211 +652,293 @@ private fun NewSidebarTopContent(
                         )
                 }
         }
+
+        if (showNameDialog) {
+                AlertDialog(
+                        onDismissRequest = { showNameDialog = false },
+                        title = { Text(text = stringResource(R.string.sidebar_profile_edit_name)) },
+                        text = {
+                                OutlinedTextField(
+                                        value = nameDraft,
+                                        onValueChange = { nameDraft = it },
+                                        label = { Text(stringResource(R.string.global_user_name)) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                )
+                        },
+                        confirmButton = {
+                                TextButton(
+                                        onClick = {
+                                                scope.launch {
+                                                        displayPreferencesManager.saveDisplaySettings(
+                                                                globalUserName = nameDraft.trim()
+                                                        )
+                                                }
+                                                showNameDialog = false
+                                        }
+                                ) {
+                                        Text(stringResource(R.string.save_action))
+                                }
+                        },
+                        dismissButton = {
+                                TextButton(onClick = { showNameDialog = false }) {
+                                        Text(stringResource(android.R.string.cancel))
+                                }
+                        }
+                )
+        }
 }
 
 @Composable
-private fun SidebarInfoCard(
+private fun SidebarProfileCard(
         brandName: String,
-        isNetworkAvailable: Boolean,
-        networkType: String,
+        displayName: String,
+        avatarUri: String?,
+        signature: String,
         appearance: NavigationDrawerAppearance,
         isDrawerVisible: Boolean,
-        isDarkTheme: Boolean
+        isDarkTheme: Boolean,
+        onAvatarClick: () -> Unit,
+        onNameClick: () -> Unit,
+        onSignatureClick: () -> Unit
 ) {
-        // 解锁时刻之前入口不出现，头部版面和没有年度报告时一致。判断依赖当前时间，所以随抽屉开合重算：
-        // 只算一次的话，应用常驻着跨过解锁时刻，入口要等进程重建才会出现。
         val annualReportUnlocked = remember(isDrawerVisible) { AnnualReportEdition.isUnlocked() }
-        // 品牌名和网络状态在左，年度报告入口徽章占据右侧的剩余空间。
-        Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-        ) {
-                val infoContext = LocalContext.current
-                val infoUserPreferencesManager = remember { UserPreferencesManager.getInstance(infoContext) }
-                val sidebarAvatarUri by
-                        remember(infoUserPreferencesManager) {
-                                infoUserPreferencesManager.getAiAvatarForCharacterCardFlow(
-                                        CharacterCardManager.DEFAULT_CHARACTER_CARD_ID
-                                )
-                        }.collectAsState(initial = null)
-                Box(
-                        modifier =
-                                Modifier.size(46.dp)
-                                        .clip(CircleShape)
-                                        .background(appearance.selectedContainerColor.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                ) {
-                        if (!sidebarAvatarUri.isNullOrBlank()) {
-                                Image(
-                                        painter =
-                                                rememberAsyncImagePainter(
-                                                        model = android.net.Uri.parse(sidebarAvatarUri)
-                                                ),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                )
-                        } else {
-                                Text(
-                                        text = brandName.trim().take(1).ifEmpty { "?" },
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = appearance.titleColor
-                                )
-                        }
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(
-                        modifier = Modifier.padding(vertical = 4.dp)
-                ) {
-                        Text(
-                                text = brandName,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                        letterSpacing = 0.5.sp
+        val cardShape = RoundedCornerShape(18.dp)
+
+        Surface(
+                modifier =
+                        Modifier.fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .liquidGlass(
+                                        enabled = appearance.buttonLiquidGlassEnabled,
+                                        shape = cardShape,
+                                        containerColor = appearance.buttonContainerColor,
+                                        shadowElevation = 4.dp,
+                                        borderWidth = 0.5.dp,
+                                        blurRadius = 16.dp,
+                                        overlayAlphaBoost = 0.04f,
+                                        enableLens = false
                                 ),
-                                color = appearance.titleColor,
-                                fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                                shape = RoundedCornerShape(50),
-                                color = appearance.statusAvailableColor.copy(alpha = 0.12f)
+                shape = cardShape,
+                color =
+                        if (appearance.buttonLiquidGlassEnabled) {
+                                Color.Transparent
+                        } else {
+                                appearance.buttonContainerColor
+                        }
+        ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                         ) {
-                                Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                        Box(
-                                                modifier = Modifier
-                                                        .size(6.dp)
+                                Box(
+                                        modifier =
+                                                Modifier.size(60.dp)
                                                         .clip(CircleShape)
                                                         .background(
-                                                                if (isNetworkAvailable) Color(0xFF4CAF50)
-                                                                else Color(0xFFEF5350)
+                                                                appearance.selectedContainerColor
+                                                                        .copy(alpha = 0.16f)
                                                         )
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(
-                                                imageVector =
-                                                        if (isNetworkAvailable) Icons.Default.Wifi else Icons.Default.WifiOff,
-                                                contentDescription = stringResource(id = R.string.network_status_label),
-                                                tint = appearance.statusAvailableColor,
-                                                modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        .clickable(onClick = onAvatarClick),
+                                        contentAlignment = Alignment.Center
+                                ) {
+                                        if (!avatarUri.isNullOrBlank()) {
+                                                Image(
+                                                        painter =
+                                                                rememberAsyncImagePainter(
+                                                                        model =
+                                                                                android.net.Uri
+                                                                                        .parse(
+                                                                                                avatarUri
+                                                                                        )
+                                                                ),
+                                                        contentDescription =
+                                                                stringResource(
+                                                                        R.string.sidebar_profile_avatar
+                                                                ),
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                )
+                                        } else {
+                                                Text(
+                                                        text =
+                                                                displayName.trim().take(1).ifEmpty {
+                                                                        brandName.trim().take(1)
+                                                                },
+                                                        style = MaterialTheme.typography.titleLarge,
+                                                        color = appearance.titleColor
+                                                )
+                                        }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                                text = networkType,
+                                                text = displayName,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = appearance.titleColor,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                                text =
+                                                        stringResource(
+                                                                R.string.sidebar_profile_subtitle
+                                                        ),
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = appearance.statusAvailableColor,
-                                                fontWeight = FontWeight.Medium
+                                                color =
+                                                        appearance.titleColor.copy(
+                                                                alpha = 0.62f
+                                                        ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                        )
+                                }
+                                if (annualReportUnlocked) {
+                                        AnnualReportEntryBadge(
+                                                active = isDrawerVisible,
+                                                dark = isDarkTheme,
+                                                modifier = Modifier.size(46.dp)
                                         )
                                 }
                         }
-                }
-                if (annualReportUnlocked) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        AnnualReportEntryBadge(
-                                active = isDrawerVisible,
-                                dark = isDarkTheme,
-                                modifier = Modifier.weight(1f).height(86.dp)
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(
+                                color = appearance.dividerColor.copy(alpha = 0.55f),
+                                thickness = 0.5.dp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        SidebarProfileRow(
+                                icon = Icons.Default.Person,
+                                label = stringResource(R.string.global_user_name),
+                                value = displayName,
+                                appearance = appearance,
+                                onClick = onNameClick
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        SidebarProfileRow(
+                                icon = Icons.Default.Edit,
+                                label = stringResource(R.string.sidebar_user_profile_signature),
+                                value = signature,
+                                appearance = appearance,
+                                onClick = onSignatureClick
                         )
                 }
         }
 }
 
 @Composable
-private fun SidebarQuickActionCard(
-        modifier: Modifier = Modifier,
-        icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun SidebarProfileRow(
+        icon: ImageVector,
+        label: String,
+        value: String,
+        appearance: NavigationDrawerAppearance,
+        onClick: () -> Unit
+) {
+        Surface(
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                onClick = onClick,
+                shape = RoundedCornerShape(10.dp),
+                color = Color.Transparent
+        ) {
+                Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                ) {
+                        Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = appearance.itemColor,
+                                modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = appearance.titleColor.copy(alpha = 0.62f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                        text = value,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = appearance.itemColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                )
+                        }
+                        Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = appearance.itemColor.copy(alpha = 0.72f),
+                                modifier = Modifier.size(18.dp)
+                        )
+                }
+        }
+}
+
+@Composable
+private fun SidebarQuickActionRow(
+        icon: ImageVector,
         label: String,
         badgeText: String,
         selected: Boolean,
         appearance: NavigationDrawerAppearance,
         onClick: () -> Unit
 ) {
-        val itemShape = RoundedCornerShape(12.dp)
-        val selectedGlassOverlayColor =
+        val rowShape = RoundedCornerShape(12.dp)
+        val containerColor =
                 if (selected) {
                         appearance.selectedContainerColor.copy(alpha = 0.18f)
                 } else {
                         Color.Transparent
                 }
-        val accentColor = appearance.selectedContentColor
+
         Surface(
                 modifier =
-                        modifier.height(76.dp)
-                                .liquidGlass(
-                                        enabled = appearance.buttonLiquidGlassEnabled,
-                                        shape = itemShape,
-                                        containerColor = appearance.buttonContainerColor,
-                                        shadowElevation = if (selected) 4.dp else 2.dp,
-                                        borderWidth = 0.5.dp,
-                                        blurRadius = 16.dp,
-                                        overlayAlphaBoost = 0.04f,
-                                        enableLens = false
-                                )
-                                .clip(itemShape)
-                                .background(selectedGlassOverlayColor),
+                        Modifier.fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 3.dp)
+                                .height(44.dp),
                 onClick = onClick,
-                color =
-                        if (appearance.buttonLiquidGlassEnabled) {
-                                Color.Transparent
-                        } else if (selected) {
-                                appearance.selectedContainerColor
-                        } else {
-                                Color.Transparent
-                        },
-                shape = itemShape
+                shape = rowShape,
+                color = containerColor
         ) {
-                Box(modifier = Modifier.fillMaxWidth().height(76.dp)) {
-                        if (selected) {
-                                Box(
-                                        modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .fillMaxWidth(0.5f)
-                                                .height(2.dp)
-                                                .padding(bottom = 4.dp)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(accentColor.copy(alpha = 0.7f))
-                                )
-                        }
+                Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                ) {
+                        Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint =
+                                        if (selected) appearance.selectedContentColor
+                                        else appearance.itemColor,
+                                modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight =
+                                        if (selected) FontWeight.Medium else FontWeight.Normal,
+                                color =
+                                        if (selected) appearance.selectedContentColor
+                                        else appearance.itemColor,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                        )
                         SidebarQuickActionBadge(
                                 text = badgeText,
                                 appearance = appearance,
-                                selected = selected,
-                                modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(top = 6.dp, end = 6.dp)
+                                selected = selected
                         )
-                        Column(
-                                modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .padding(horizontal = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                        ) {
-                                Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint =
-                                                if (selected) appearance.selectedContentColor
-                                                else appearance.itemColor,
-                                        modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                                letterSpacing = 0.2.sp
-                                        ),
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color =
-                                                if (selected) appearance.selectedContentColor
-                                                else appearance.itemColor,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                )
-                        }
                 }
         }
 }
@@ -794,9 +962,10 @@ private fun SidebarQuickActionBadge(
         ) {
                 Text(
                         text = text,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                                letterSpacing = 0.3.sp
-                        ),
+                        style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                        letterSpacing = 0.3.sp
+                                ),
                         color =
                                 if (selected) appearance.selectedContentColor
                                 else appearance.titleColor.copy(alpha = 0.8f),
@@ -814,8 +983,8 @@ private fun DrawerBottomShortcutRow(
         onNavItemClick: (NavItem) -> Unit
 ) {
         Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
         ) {
                 BottomShortcutDrawerItem(
@@ -850,83 +1019,28 @@ private fun BottomShortcutDrawerItem(
         appearance: NavigationDrawerAppearance,
         onClick: () -> Unit
 ) {
-        val itemShape = RoundedCornerShape(14.dp)
-        val selectedGlassOverlayColor =
-                if (selected) {
-                        appearance.selectedContainerColor.copy(alpha = 0.18f)
-                } else {
-                        Color.Transparent
-                }
-        val accentColor = appearance.selectedContentColor
-
-        Surface(
-                modifier =
-                        modifier
-                                .height(68.dp)
-                                .liquidGlass(
-                                        enabled = appearance.buttonLiquidGlassEnabled,
-                                        shape = itemShape,
-                                        containerColor = appearance.buttonContainerColor,
-                                        shadowElevation = if (selected) 6.dp else 4.dp,
-                                        borderWidth = 0.5.dp,
-                                        blurRadius = 12.dp,
-                                        overlayAlphaBoost = 0.04f,
-                                        enableLens = false
-                                )
-                                .clip(itemShape)
-                                .background(selectedGlassOverlayColor),
-                onClick = onClick,
-                color =
-                        if (appearance.buttonLiquidGlassEnabled) {
-                                Color.Transparent
-                        } else if (selected) {
-                                appearance.selectedContainerColor
-                        } else {
-                                Color.Transparent
-                        },
-                shape = itemShape
+        Column(
+                modifier = modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
         ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                        if (selected) {
-                                Box(
-                                        modifier = Modifier
-                                                .align(Alignment.TopCenter)
-                                                .fillMaxWidth(0.4f)
-                                                .height(2.5.dp)
-                                                .padding(top = 4.dp)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(accentColor.copy(alpha = 0.7f))
-                                )
-                        }
-                        Column(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                        ) {
-                                Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = null,
-                                        tint =
-                                                if (selected) appearance.selectedContentColor
-                                                else appearance.itemColor,
-                                        modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Text(
-                                        text = stringResource(id = item.titleResId),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                letterSpacing = 0.1.sp
-                                        ),
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        textAlign = TextAlign.Center,
-                                        color =
-                                                if (selected) appearance.selectedContentColor
-                                                else appearance.itemColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.fillMaxWidth()
-                                )
-                        }
-                }
+                Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        tint =
+                                if (selected) appearance.selectedContentColor
+                                else appearance.itemColor,
+                        modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                        text = stringResource(id = item.titleResId),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        color =
+                                if (selected) appearance.selectedContentColor
+                                else appearance.itemColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                )
         }
 }

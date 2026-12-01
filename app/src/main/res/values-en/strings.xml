@@ -8576,4 +8576,8 @@
     <string name="thinking_config_placeholder_high_zh">e.g. high</string>
     <string name="thinking_config_write_path">Write path</string>
     <string name="thinking_config_placeholder_high">e.g. high</string>
+    <string name="sidebar_profile_subtitle">Tap to edit profile</string>
+    <string name="sidebar_profile_avatar">Profile avatar</string>
+    <string name="sidebar_profile_edit_name">Edit user name</string>
+    <string name="sidebar_user_profile_signature">Signature</string>
 </resources>

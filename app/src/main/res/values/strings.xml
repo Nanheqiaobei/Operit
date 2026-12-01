@@ -8564,4 +8564,8 @@
     <string name="thinking_config_placeholder_high_zh">例如：高</string>
     <string name="thinking_config_write_path">写入路径</string>
     <string name="thinking_config_placeholder_high">例如：high</string>
+    <string name="sidebar_profile_subtitle">点击编辑个人信息</string>
+    <string name="sidebar_profile_avatar">用户头像</string>
+    <string name="sidebar_profile_edit_name">编辑用户名</string>
+    <string name="sidebar_user_profile_signature">个性签名</string>
 </resources>
