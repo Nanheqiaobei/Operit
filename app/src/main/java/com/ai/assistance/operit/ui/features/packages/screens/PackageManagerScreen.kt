@@ -37,6 +37,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.ai.assistance.operit.ui.components.CustomScaffold
+import com.ai.assistance.operit.ui.theme.LocalAppearanceMaterial
+import com.ai.assistance.operit.ui.theme.appearanceGlass
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -132,6 +134,7 @@ fun PackageManagerScreen(
     onOpenToolPkgPluginConfig: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
 ) {
     val context = LocalContext.current
+    val appearanceMaterial = LocalAppearanceMaterial.current
     val toolHandler = remember { AIToolHandler.getInstance(context) }
     val packageManager = remember {
         PackageManager.getInstance(context, toolHandler)
@@ -621,7 +624,28 @@ fun PackageManagerScreen(
             // 优化标签栏布局 - 直接使用TabRow，不再使用Card包裹，移除边距完全贴满
             TabRow(
                 selectedTabIndex = selectedTab.ordinal,
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (appearanceMaterial.glassEnabled) {
+                                Modifier.appearanceGlass(
+                                    shape = RoundedCornerShape(0.dp),
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    shadowElevation = 0.dp,
+                                    borderWidth = 0.dp,
+                                    blurRadius = appearanceMaterial.blurRadius,
+                                    overlayAlphaBoost = appearanceMaterial.overlayAlphaBoost,
+                                    enableLens = appearanceMaterial.enableLens,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                containerColor =
+                    if (appearanceMaterial.glassEnabled) Color.Transparent
+                    else MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 divider = {
                     HorizontalDivider(
                         thickness = 1.dp,

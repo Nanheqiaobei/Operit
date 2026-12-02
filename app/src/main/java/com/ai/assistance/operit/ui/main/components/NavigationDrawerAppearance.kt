@@ -6,10 +6,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import com.ai.assistance.operit.ui.theme.AppearanceGlassMode
+import com.ai.assistance.operit.ui.theme.LocalAppearanceMaterial
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.ui.theme.getTextColorForBackground
-import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
-import com.ai.assistance.operit.ui.theme.isWaterGlassSupported
 
 data class NavigationDrawerAppearance(
     val containerColor: Color,
@@ -27,8 +27,7 @@ data class NavigationDrawerAppearance(
 @Composable
 fun rememberNavigationDrawerAppearance(): NavigationDrawerAppearance {
     val themeSnapshot = LocalThemePreferenceSnapshot.current
-    val navigationDrawerWaterGlass = themeSnapshot.navigationDrawerWaterGlass
-    val navigationDrawerButtonLiquidGlass = themeSnapshot.navigationDrawerButtonLiquidGlass
+    val appearanceMaterial = LocalAppearanceMaterial.current
     val useCustomNavigationDrawerBackgroundColor =
         themeSnapshot.useCustomNavigationDrawerBackgroundColor
     val customNavigationDrawerBackgroundColor =
@@ -36,15 +35,24 @@ fun rememberNavigationDrawerAppearance(): NavigationDrawerAppearance {
     val useCustomNavigationDrawerAccentColor = themeSnapshot.useCustomNavigationDrawerAccentColor
     val customNavigationDrawerAccentColor = themeSnapshot.customNavigationDrawerAccentColor
 
-    val waterGlassEnabled = navigationDrawerWaterGlass && isWaterGlassSupported()
+    val waterGlassEnabled =
+        appearanceMaterial.glassEnabled &&
+            appearanceMaterial.glassMode == AppearanceGlassMode.WATER
     val buttonLiquidGlassEnabled =
-        navigationDrawerButtonLiquidGlass && isLiquidGlassSupported()
+        appearanceMaterial.glassEnabled &&
+            appearanceMaterial.glassMode == AppearanceGlassMode.LIQUID
+    val appearanceContainerColor =
+        if (appearanceMaterial.glassEnabled) {
+            MaterialTheme.colorScheme.surface.copy(alpha = appearanceMaterial.surfaceAlpha)
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
     val defaultTitleColor = MaterialTheme.colorScheme.primary
     val defaultStatusColor = MaterialTheme.colorScheme.primary
     val defaultDividerColor = defaultTitleColor.copy(alpha = 0.42f)
     val defaultAppearance =
         NavigationDrawerAppearance(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = appearanceContainerColor,
             titleColor =
                 if (useCustomNavigationDrawerAccentColor) {
                     customNavigationDrawerAccentColor?.let(::Color) ?: defaultTitleColor

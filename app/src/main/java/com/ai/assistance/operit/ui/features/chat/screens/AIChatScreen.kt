@@ -105,6 +105,8 @@ import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.model.ActivePrompt
 import com.ai.assistance.operit.ui.features.chat.viewmodel.ChatHistoryDisplayMode
 import com.ai.assistance.operit.ui.features.chat.viewmodel.PendingMessageQueueState
+import com.ai.assistance.operit.ui.theme.AppearanceGlassMode
+import com.ai.assistance.operit.ui.theme.LocalAppearanceMaterial
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.ui.theme.getTextColorForBackground
 import com.ai.assistance.operit.plugins.chatview.ChatViewEvent
@@ -153,17 +155,22 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
     val preferencesManager = remember { UserPreferencesManager.getInstance(context) }
     val displayPreferencesManager = remember { DisplayPreferencesManager.getInstance(context) }
     val themeSnapshot = LocalThemePreferenceSnapshot.current
+    val appearanceMaterial = LocalAppearanceMaterial.current
+    val globalGlassEnabled = appearanceMaterial.glassEnabled
+    val globalUseLiquidGlass = globalGlassEnabled && appearanceMaterial.glassMode == AppearanceGlassMode.LIQUID
+    val globalUseWaterGlass = globalGlassEnabled && appearanceMaterial.glassMode == AppearanceGlassMode.WATER
     val useBackgroundImage = themeSnapshot.useBackgroundImage
     val backgroundImageUri = themeSnapshot.backgroundImageUri
-    val chatHeaderTransparent = themeSnapshot.chatHeaderTransparent
-    val chatInputTransparent = themeSnapshot.chatInputTransparent
+    val chatHeaderTransparent = themeSnapshot.chatHeaderTransparent || globalGlassEnabled
+    val chatInputTransparent = themeSnapshot.chatInputTransparent || globalGlassEnabled
     val chatInputFloating = themeSnapshot.chatInputFloating
-    val chatInputLiquidGlassRaw = themeSnapshot.chatInputLiquidGlass
-    val chatInputWaterGlass = themeSnapshot.chatInputWaterGlass
-    val chatInputLiquidGlass = chatInputLiquidGlassRaw && !chatInputWaterGlass
+    val chatInputLiquidGlass =
+        if (globalGlassEnabled) globalUseLiquidGlass else themeSnapshot.chatInputLiquidGlass
+    val chatInputWaterGlass =
+        if (globalGlassEnabled) globalUseWaterGlass else themeSnapshot.chatInputWaterGlass
     val chatHeaderHistoryIconColor = themeSnapshot.chatHeaderHistoryIconColor
     val chatHeaderPipIconColor = themeSnapshot.chatHeaderPipIconColor
-    val chatHeaderOverlayMode = themeSnapshot.chatHeaderOverlayMode
+    val chatHeaderOverlayMode = themeSnapshot.chatHeaderOverlayMode || globalGlassEnabled
     val showInputProcessingStatus = themeSnapshot.showInputProcessingStatus
     val enableEnterToSend by displayPreferencesManager.enableEnterToSend.collectAsState(initial = false)
     val showChatFloatingDotsAnimation = themeSnapshot.showChatFloatingDotsAnimation
@@ -180,17 +187,18 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
     }
     val inputStyle = themeSnapshot.inputStyle
     val cursorUserBubbleFollowTheme = themeSnapshot.cursorUserBubbleFollowTheme
-    val cursorUserBubbleLiquidGlassRaw = themeSnapshot.cursorUserBubbleLiquidGlass
-    val cursorUserBubbleWaterGlass = themeSnapshot.cursorUserBubbleWaterGlass
-    val cursorUserBubbleLiquidGlass = cursorUserBubbleLiquidGlassRaw && !cursorUserBubbleWaterGlass
-    val bubbleUserBubbleLiquidGlassRaw = themeSnapshot.bubbleUserBubbleLiquidGlass
-    val bubbleUserBubbleWaterGlass = themeSnapshot.bubbleUserBubbleWaterGlass
+    val cursorUserBubbleLiquidGlass =
+        if (globalGlassEnabled) globalUseLiquidGlass else themeSnapshot.cursorUserBubbleLiquidGlass
+    val cursorUserBubbleWaterGlass =
+        if (globalGlassEnabled) globalUseWaterGlass else themeSnapshot.cursorUserBubbleWaterGlass
     val bubbleUserBubbleLiquidGlass =
-        bubbleUserBubbleLiquidGlassRaw && !bubbleUserBubbleWaterGlass
-    val bubbleAiBubbleLiquidGlassRaw = themeSnapshot.bubbleAiBubbleLiquidGlass
-    val bubbleAiBubbleWaterGlass = themeSnapshot.bubbleAiBubbleWaterGlass
+        if (globalGlassEnabled) globalUseLiquidGlass else themeSnapshot.bubbleUserBubbleLiquidGlass
+    val bubbleUserBubbleWaterGlass =
+        if (globalGlassEnabled) globalUseWaterGlass else themeSnapshot.bubbleUserBubbleWaterGlass
     val bubbleAiBubbleLiquidGlass =
-        bubbleAiBubbleLiquidGlassRaw && !bubbleAiBubbleWaterGlass
+        if (globalGlassEnabled) globalUseLiquidGlass else themeSnapshot.bubbleAiBubbleLiquidGlass
+    val bubbleAiBubbleWaterGlass =
+        if (globalGlassEnabled) globalUseWaterGlass else themeSnapshot.bubbleAiBubbleWaterGlass
     val cursorUserBubbleColorValue = themeSnapshot.cursorUserBubbleColor
     val bubbleUserBubbleColorValue = themeSnapshot.bubbleUserBubbleColor
     val bubbleAiBubbleColorValue = themeSnapshot.bubbleAiBubbleColor

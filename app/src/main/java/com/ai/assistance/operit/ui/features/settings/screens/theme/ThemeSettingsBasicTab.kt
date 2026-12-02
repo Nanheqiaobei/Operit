@@ -47,12 +47,6 @@ internal fun ThemeSettingsBasicTab(
         themeModeInput = values.requiredString("theme_mode"),
     )
 
-    ThemeSettingsBasicColorPanel(
-        shared = shared,
-        cardColors = cardColors,
-        values = values,
-    )
-
     ThemeSettingsFontSection(
         cardColors = cardColors,
         context = shared.context,

@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -40,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -99,6 +99,7 @@ fun OperitTheme(content: @Composable () -> Unit) {
         initial = ActivePrompt.CharacterCard(CharacterCardManager.DEFAULT_CHARACTER_CARD_ID),
     )
     val themeSnapshot = rememberActiveThemePreferenceSnapshot()
+    val appearanceMaterial = AppearanceMaterial.from(themeSnapshot)
 
     fun disableBackgroundForTarget(target: ActivePrompt) {
         coroutineScope.launch {
@@ -203,7 +204,9 @@ fun OperitTheme(content: @Composable () -> Unit) {
                 insetsController?.show(WindowInsetsCompat.Type.statusBars())
                 
                 // 状态栏颜色和图标颜色控制
+                val appearanceTransparentStatusBar = appearanceMaterial.glassEnabled
                 val statusBarColor = when {
+                    appearanceTransparentStatusBar -> Color.Transparent.toArgb()
                     statusBarTransparent -> Color.Transparent.toArgb()
                     useBackgroundImage && backgroundImageUri != null -> Color.Transparent.toArgb()  // 有背景时透明
                     useCustomStatusBarColor && customStatusBarColorValue != null -> customStatusBarColorValue!!.toInt()
@@ -214,12 +217,17 @@ fun OperitTheme(content: @Composable () -> Unit) {
                 // 根据状态栏背景色动态设置状态栏图标颜色
                 // isAppearanceLightStatusBars = true 表示图标为深色（适用于浅色背景）
                 // isAppearanceLightStatusBars = false 表示图标为浅色（适用于深色背景）
-                insetsController?.isAppearanceLightStatusBars = !isColorLight(Color(statusBarColor))
+                val statusBarIsTransparent =
+                    appearanceTransparentStatusBar ||
+                        statusBarTransparent ||
+                        (useBackgroundImage && backgroundImageUri != null)
+                insetsController?.isAppearanceLightStatusBars =
+                    if (statusBarIsTransparent) !darkTheme else !isColorLight(Color(statusBarColor))
             }
             
             // 设置导航栏颜色（底部小白条所在的区域）
-            // 在有背景图片时，让导航栏透明
-            if (useBackgroundImage && backgroundImageUri != null) {
+            // 有背景图片或玻璃外观时，让导航栏透明
+            if (useBackgroundImage && backgroundImageUri != null || appearanceMaterial.glassEnabled) {
                 // 关键：禁用导航栏对比度强制模式（Android 10+）
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isNavigationBarContrastEnforced = false
@@ -341,17 +349,19 @@ fun OperitTheme(content: @Composable () -> Unit) {
 
         CompositionLocalProvider(
             LocalThemePreferenceSnapshot provides themeSnapshot,
+            LocalAppearanceMaterial provides appearanceMaterial,
             LocalLiquidGlassBackdrop provides liquidGlassBackdrop,
             LocalWaterGlassState provides waterGlassState,
         ) {
             Box(
                 modifier = Modifier.fillMaxSize().layerBackdrop(liquidGlassBackdrop)
             ) {
+                val baseBackgroundColor = if (darkTheme) Color.Black else Color.White
                 Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .background(if (darkTheme) Color.Black else Color.White)
+                            .background(baseBackgroundColor)
                             .then(
                                 if (waterGlassState != null) {
                                     Modifier.liquefiable(waterGlassState)
@@ -360,6 +370,24 @@ fun OperitTheme(content: @Composable () -> Unit) {
                                 },
                             )
                 )
+
+                if (appearanceMaterial.glassEnabled) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        colors =
+                                            listOf(
+                                                colorScheme.primary.copy(alpha = 0.20f),
+                                                Color.Transparent,
+                                                colorScheme.tertiary.copy(alpha = 0.12f),
+                                            ),
+                                    ),
+                                ),
+                    )
+                }
 
                 if (useBackgroundImage && backgroundImageUri != null) {
                     val uri = Uri.parse(backgroundImageUri)
@@ -487,33 +515,13 @@ fun OperitTheme(content: @Composable () -> Unit) {
                 }
             }
 
-            if (useBackgroundImage && backgroundImageUri != null) {
-                MaterialTheme(
-                    colorScheme =
-                        colorScheme.copy(
-                            surface = colorScheme.surface.copy(alpha = 1f),
-                            surfaceVariant = colorScheme.surfaceVariant.copy(alpha = 1f),
-                            background = colorScheme.background.copy(alpha = 1f),
-                            surfaceContainer = colorScheme.surfaceContainer.copy(alpha = 1f),
-                            surfaceContainerHigh =
-                                colorScheme.surfaceContainerHigh.copy(alpha = 1f),
-                            surfaceContainerHighest =
-                                colorScheme.surfaceContainerHighest.copy(alpha = 1f),
-                            surfaceContainerLow =
-                                colorScheme.surfaceContainerLow.copy(alpha = 1f),
-                            surfaceContainerLowest =
-                                colorScheme.surfaceContainerLowest.copy(alpha = 1f),
-                        ),
-                    typography = customTypography,
-                    content = content,
-                )
-            } else {
-                MaterialTheme(
-                    colorScheme = colorScheme,
-                    typography = customTypography,
-                    content = content,
-                )
-            }
+            val effectiveColorScheme = appearanceMaterial.applyTo(colorScheme)
+
+            MaterialTheme(
+                colorScheme = effectiveColorScheme,
+                typography = customTypography,
+                content = content,
+            )
         }
     }
 }

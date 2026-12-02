@@ -29,11 +29,11 @@ import com.ai.assistance.operit.R
 import kotlinx.coroutines.yield
 
 internal enum class ThemeSettingsTab(val titleRes: Int) {
+    INTERFACE(R.string.theme_tab_interface),
     BASIC(R.string.theme_tab_basic),
     BACKGROUND(R.string.theme_tab_background),
     CHAT(R.string.theme_tab_chat),
     INPUT(R.string.theme_tab_input),
-    INTERFACE(R.string.theme_tab_interface),
 }
 
 @Composable

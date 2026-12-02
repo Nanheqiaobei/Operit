@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -57,7 +58,9 @@ import com.ai.assistance.operit.ui.main.navigation.ScreenRouteViewModelStoreOwne
 import com.ai.assistance.operit.ui.main.navigation.retainedRouteKeysOnContentAttach
 import com.ai.assistance.operit.ui.main.screens.Screen
 import com.ai.assistance.operit.ui.common.composedsl.ToolPkgComposeDslToolScreen
+import com.ai.assistance.operit.ui.theme.LocalAppearanceMaterial
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
+import com.ai.assistance.operit.ui.theme.appearanceGlass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -65,7 +68,6 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -85,7 +87,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.setValue
-import com.ai.assistance.operit.ui.components.CustomScaffold
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import com.ai.assistance.operit.api.chat.AIForegroundService
@@ -174,6 +175,7 @@ fun AppContent(
         with(density) { if (useTabletLayout) 40.dp.toPx() else 30.dp.toPx() }
     ImeWakeListeningEffect(context = context, density = density)
     val themeSnapshot = LocalThemePreferenceSnapshot.current
+    val appearanceMaterial = LocalAppearanceMaterial.current
     val useBackgroundImage = themeSnapshot.useBackgroundImage
     val backgroundImageUri = themeSnapshot.backgroundImageUri
     val hasBackgroundImage = useBackgroundImage && backgroundImageUri != null
@@ -190,7 +192,9 @@ fun AppContent(
     val appBarContentColorMode = themeSnapshot.appBarContentColorMode
 
     val appBarContentColor =
-            if (forceAppBarContentColor) {
+            if (appearanceMaterial.glassEnabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else if (forceAppBarContentColor) {
                 when (appBarContentColorMode) {
                     UserPreferencesManager.APP_BAR_CONTENT_COLOR_MODE_LIGHT -> Color.White
                     UserPreferencesManager.APP_BAR_CONTENT_COLOR_MODE_DARK -> Color.Black
@@ -199,6 +203,29 @@ fun AppContent(
             } else {
                 MaterialTheme.colorScheme.onPrimary
             }
+
+    val topBarContainerColor =
+        when {
+            appearanceMaterial.glassEnabled -> Color.Transparent
+            toolbarTransparent -> Color.Transparent
+            useCustomAppBarColor && customAppBarColor != null -> Color(customAppBarColor)
+            else -> MaterialTheme.colorScheme.primary
+        }
+
+    val topBarModifier =
+        if (appearanceMaterial.glassEnabled) {
+            Modifier.appearanceGlass(
+                shape = RoundedCornerShape(0.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+                shadowElevation = appearanceMaterial.shadowElevation,
+                borderWidth = appearanceMaterial.borderWidth,
+                blurRadius = appearanceMaterial.blurRadius,
+                overlayAlphaBoost = appearanceMaterial.overlayAlphaBoost,
+                enableLens = appearanceMaterial.enableLens,
+            )
+        } else {
+            Modifier
+        }
 
     // 获取聊天历史管理器
     val chatHistoryManager = ChatHistoryManager.getInstance(context)
@@ -271,6 +298,7 @@ fun AppContent(
                 // 单一工具栏 - 使用小型化的设计
                 // 使用 windowInsets 参数让 TopAppBar 自己处理状态栏的 insets
                 TopAppBar(
+                    modifier = topBarModifier,
                     windowInsets = WindowInsets.statusBars,
                     title = {
                         if (titleContent != null) {
@@ -351,15 +379,10 @@ fun AppContent(
                     actions = actions,
                     colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor =
-                        when {
-                            toolbarTransparent -> Color.Transparent
-                            useCustomAppBarColor && customAppBarColor != null -> Color(customAppBarColor)
-                            else -> MaterialTheme.colorScheme.primary
-                        },
+                        containerColor = topBarContainerColor,
                         titleContentColor = appBarContentColor,
                         navigationIconContentColor = appBarContentColor,
-                        actionIconContentColor = appBarContentColor
+                        actionIconContentColor = appBarContentColor,
                     ),
                     // Scaffold会处理 insets, 这里不再需要手动添加 modifier
                 )
@@ -382,7 +405,7 @@ fun AppContent(
                     )
                     .fillMaxSize(),
                 color =
-                if (hasBackgroundImage) Color.Transparent
+                if (hasBackgroundImage || appearanceMaterial.glassEnabled) Color.Transparent
                 else MaterialTheme.colorScheme.background
             ) {
                 if (isLoading) {

@@ -719,7 +719,7 @@
     <string name="theme_tab_background">背景</string>
     <string name="theme_tab_chat">聊天</string>
     <string name="theme_tab_input">输入栏</string>
-    <string name="theme_tab_interface">界面栏</string>
+    <string name="theme_tab_interface">外观</string>
     <string name="theme_system_title">系统主题</string>
     <string name="theme_follow_system">跟随系统主题</string>
     <string name="theme_follow_system_desc">开启后会根据系统深色模式自动切换主题</string>
@@ -8570,4 +8570,16 @@
     <string name="sidebar_user_profile_signature">个性签名</string>
     <string name="agent_menu_category_control">控制</string>
     <string name="current_role_or_group">当前角色 / 群组</string>
+    <string name="theme_appearance_title">外观预设</string>
+    <string name="theme_appearance_subtitle">统一控制全局材质、透明度、模糊和层次</string>
+    <string name="theme_appearance_default">默认外观</string>
+    <string name="theme_appearance_default_desc">不透明，层级干净</string>
+    <string name="theme_appearance_frosted">全局磨砂玻璃</string>
+    <string name="theme_appearance_frosted_desc">背景可见，磨砂质感，轻立体</string>
+    <string name="theme_appearance_clear">全局清透玻璃</string>
+    <string name="theme_appearance_clear_desc">高透明度，清透玻璃，轻立体</string>
+    <string name="theme_appearance_reduce_transparency">降低透明效果</string>
+    <string name="theme_appearance_reduce_transparency_desc">低端机或阅读困难时使用</string>
+    <string name="theme_appearance_legacy_note">旧的透明细项已收起到外观预设，设置页不再逐项展示；已有配置继续兼容。</string>
+    <string name="theme_appearance_input_note">输入栏材质由外观预设统一控制。这里保留输入栏样式。</string>
 </resources>

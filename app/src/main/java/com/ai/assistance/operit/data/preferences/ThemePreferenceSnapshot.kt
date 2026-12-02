@@ -57,6 +57,7 @@ data class ThemePreferenceValues(
                     "chat_style" to UserPreferencesManager.CHAT_STYLE_CURSOR,
                     "avatar_shape" to UserPreferencesManager.AVATAR_SHAPE_CIRCLE,
                     "on_color_mode" to UserPreferencesManager.ON_COLOR_MODE_AUTO,
+                    "appearance_preset" to "default",
                     "input_style" to UserPreferencesManager.INPUT_STYLE_AGENT,
                     "font_type" to UserPreferencesManager.FONT_TYPE_SYSTEM,
                     "system_font_name" to UserPreferencesManager.SYSTEM_FONT_DEFAULT,
@@ -69,6 +70,7 @@ data class ThemePreferenceValues(
                 ),
                 booleans = mapOf(
                     "use_system_theme" to true,
+                    "reduce_transparency" to false,
                     "use_custom_colors" to false,
                     "use_background_image" to false,
                     "video_background_muted" to true,
@@ -162,6 +164,10 @@ data class ThemePreferenceSnapshot(
     val customPrimaryColor: Int? get() = values.int("custom_primary_color")
     val customSecondaryColor: Int? get() = values.int("custom_secondary_color")
     val onColorMode: String get() = values.requiredString("on_color_mode")
+    val appearancePreset: String
+        get() = values.string("appearance_preset") ?: "default"
+    val reduceTransparency: Boolean
+        get() = values.boolean("reduce_transparency") ?: false
     val useBackgroundImage: Boolean get() = values.requiredBoolean("use_background_image")
     val backgroundImageUri: String? get() = values.string("background_image_uri")
     val backgroundMediaType: String get() = values.requiredString("background_media_type")

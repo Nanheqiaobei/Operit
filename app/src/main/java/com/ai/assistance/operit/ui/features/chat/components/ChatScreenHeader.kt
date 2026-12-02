@@ -33,6 +33,8 @@ import com.ai.assistance.operit.data.model.ActivePrompt
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.ui.features.chat.viewmodel.ChatViewModel
 import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.ui.theme.LocalAppearanceMaterial
+import com.ai.assistance.operit.ui.theme.appearanceGlass
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
 
@@ -68,6 +70,7 @@ fun ChatScreenHeader(
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val appearanceMaterial = LocalAppearanceMaterial.current
 
     LaunchedEffect(actualViewModel, context) {
         actualViewModel.moveTaskToBackEvents.collect {
@@ -146,6 +149,21 @@ fun ChatScreenHeader(
             modifier =
                     modifier
                             .fillMaxWidth()
+                            .then(
+                                if (chatHeaderTransparent && appearanceMaterial.glassEnabled) {
+                                    Modifier.appearanceGlass(
+                                        shape = RoundedCornerShape(0.dp),
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        shadowElevation = 0.dp,
+                                        borderWidth = 0.dp,
+                                        blurRadius = appearanceMaterial.blurRadius,
+                                        overlayAlphaBoost = appearanceMaterial.overlayAlphaBoost,
+                                        enableLens = appearanceMaterial.enableLens,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .background(
                                     if (chatHeaderTransparent) Color.Transparent
                                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)

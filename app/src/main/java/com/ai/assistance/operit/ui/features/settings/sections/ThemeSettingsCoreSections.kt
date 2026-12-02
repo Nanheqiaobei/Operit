@@ -159,12 +159,6 @@ internal fun ThemeSettingsChatStyleSection(
     bubbleShowAvatarInput: Boolean,
     bubbleWideLayoutEnabledInput: Boolean,
     cursorUserBubbleFollowThemeInput: Boolean,
-    cursorUserBubbleLiquidGlassInput: Boolean,
-    cursorUserBubbleWaterGlassInput: Boolean,
-    bubbleUserBubbleLiquidGlassInput: Boolean,
-    bubbleUserBubbleWaterGlassInput: Boolean,
-    bubbleAiBubbleLiquidGlassInput: Boolean,
-    bubbleAiBubbleWaterGlassInput: Boolean,
     cursorUserBubbleColorInput: Int,
     bubbleUserBubbleColorInput: Int,
     bubbleAiBubbleColorInput: Int,
@@ -330,69 +324,6 @@ internal fun ThemeSettingsChatStyleSection(
                     )
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_cursor_user_bubble_liquid_glass
-                                ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_cursor_user_bubble_liquid_glass_desc
-                                ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = cursorUserBubbleLiquidGlassInput,
-                        onCheckedChange = {
-                            editorSession.setBoolean("cursor_user_bubble_liquid_glass", it)
-                        },
-                    )
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_cursor_user_bubble_water_glass
-                                ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_cursor_user_bubble_water_glass_desc
-                                ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = cursorUserBubbleWaterGlassInput,
-                        onCheckedChange = {
-                            editorSession.setBoolean("cursor_user_bubble_water_glass", it)
-                        },
-                    )
-                }
 
                 if (!cursorUserBubbleFollowThemeInput) {
                     Row(
@@ -411,8 +342,6 @@ internal fun ThemeSettingsChatStyleSection(
 
             val previewUserImageStyle =
                 remember(
-                    bubbleUserBubbleLiquidGlassInput,
-                    bubbleUserBubbleWaterGlassInput,
                     bubbleUserUseImageInput,
                     bubbleUserImageUriInput,
                     bubbleUserImageCropLeftInput,
@@ -428,9 +357,7 @@ internal fun ThemeSettingsChatStyleSection(
                 ) {
                     val imageUri = bubbleUserImageUriInput
                     if (
-                        !bubbleUserBubbleLiquidGlassInput &&
-                            !bubbleUserBubbleWaterGlassInput &&
-                            bubbleUserUseImageInput &&
+                        bubbleUserUseImageInput &&
                             !imageUri.isNullOrBlank()
                     ) {
                         BubbleImageStyleConfig(
@@ -452,8 +379,6 @@ internal fun ThemeSettingsChatStyleSection(
                 }
             val previewAiImageStyle =
                 remember(
-                    bubbleAiBubbleLiquidGlassInput,
-                    bubbleAiBubbleWaterGlassInput,
                     bubbleAiUseImageInput,
                     bubbleAiImageUriInput,
                     bubbleAiImageCropLeftInput,
@@ -469,9 +394,7 @@ internal fun ThemeSettingsChatStyleSection(
                 ) {
                     val imageUri = bubbleAiImageUriInput
                     if (
-                        !bubbleAiBubbleLiquidGlassInput &&
-                            !bubbleAiBubbleWaterGlassInput &&
-                            bubbleAiUseImageInput &&
+                        bubbleAiUseImageInput &&
                             !imageUri.isNullOrBlank()
                     ) {
                         BubbleImageStyleConfig(
@@ -576,133 +499,6 @@ internal fun ThemeSettingsChatStyleSection(
                     )
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_bubble_user_bubble_liquid_glass,
-                                ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_bubble_user_bubble_liquid_glass_desc,
-                                ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = bubbleUserBubbleLiquidGlassInput,
-                        onCheckedChange = {
-                            editorSession.setBoolean("bubble_user_bubble_liquid_glass", it)
-                        },
-                    )
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_bubble_user_bubble_water_glass,
-                                ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_bubble_user_bubble_water_glass_desc,
-                                ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = bubbleUserBubbleWaterGlassInput,
-                        onCheckedChange = {
-                            editorSession.setBoolean("bubble_user_bubble_water_glass", it)
-                        },
-                    )
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_bubble_ai_bubble_liquid_glass,
-                                ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_bubble_ai_bubble_liquid_glass_desc,
-                                ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = bubbleAiBubbleLiquidGlassInput,
-                        onCheckedChange = {
-                            editorSession.setBoolean("bubble_ai_bubble_liquid_glass", it)
-                        },
-                    )
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_bubble_ai_bubble_water_glass,
-                                ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text =
-                                stringResource(
-                                    id = R.string.chat_style_bubble_ai_bubble_water_glass_desc,
-                                ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = bubbleAiBubbleWaterGlassInput,
-                        onCheckedChange = {
-                            editorSession.setBoolean("bubble_ai_bubble_water_glass", it)
-                        },
-                    )
-                }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
@@ -901,12 +697,8 @@ internal fun ThemeSettingsChatStyleSection(
 
                 BubbleImageStyleEditor(
                     title = stringResource(id = R.string.chat_style_bubble_user_image_title),
-                    enabled =
-                        !bubbleUserBubbleLiquidGlassInput &&
-                            !bubbleUserBubbleWaterGlassInput &&
-                            bubbleUserUseImageInput,
-                    switchEnabled =
-                        !bubbleUserBubbleLiquidGlassInput && !bubbleUserBubbleWaterGlassInput,
+                    enabled = bubbleUserUseImageInput,
+                    switchEnabled = true,
                     description = stringResource(id = R.string.chat_style_bubble_image_desc),
                     onEnabledChange = {
                         editorSession.setBoolean("bubble_user_use_image", it)
@@ -1000,20 +792,9 @@ internal fun ThemeSettingsChatStyleSection(
 
                 BubbleImageStyleEditor(
                     title = stringResource(id = R.string.chat_style_bubble_ai_image_title),
-                    enabled =
-                        !bubbleAiBubbleLiquidGlassInput &&
-                            !bubbleAiBubbleWaterGlassInput &&
-                            bubbleAiUseImageInput,
-                    switchEnabled =
-                        !bubbleAiBubbleLiquidGlassInput && !bubbleAiBubbleWaterGlassInput,
-                    description =
-                        if (bubbleAiBubbleLiquidGlassInput || bubbleAiBubbleWaterGlassInput) {
-                            stringResource(
-                                id = R.string.chat_style_bubble_ai_image_disabled_by_glass,
-                            )
-                        } else {
-                            stringResource(id = R.string.chat_style_bubble_image_desc)
-                        },
+                    enabled = bubbleAiUseImageInput,
+                    switchEnabled = true,
+                    description = stringResource(id = R.string.chat_style_bubble_image_desc),
                     onEnabledChange = {
                         editorSession.setBoolean("bubble_ai_use_image", it)
                     },

@@ -146,7 +146,7 @@ internal fun ThemeSettingsContentEditor(
     val cardColors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
-    var selectedThemeTab by remember { mutableStateOf(ThemeSettingsTab.BASIC) }
+    var selectedThemeTab by remember { mutableStateOf(ThemeSettingsTab.INTERFACE) }
     var editorState by remember { mutableStateOf<ThemeEditorState?>(null) }
     var editorReloadToken by remember { mutableStateOf(0) }
     var showSaveSuccessMessage by remember { mutableStateOf(false) }
